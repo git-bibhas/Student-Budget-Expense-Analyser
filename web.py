@@ -28,9 +28,35 @@ IDLE_LIMIT = 600            # seconds of silence before auto sign-out
 MAX_FAILS = 5               # wrong passwords allowed per window
 FAIL_WINDOW = 300           # seconds
 
+def load_secret_key():
+    """SECRET_KEY from the environment, else a key persisted in the ignored
+    vault_data/ folder so restarts do not invalidate sessions or CSRF tokens."""
+    env_key = os.environ.get("SECRET_KEY")
+    if env_key:
+        return env_key
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vault_data")
+    path = os.path.join(folder, ".dev_secret_key")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            saved = fh.read().strip()
+        if saved:
+            return saved
+    except OSError:
+        pass
+    key = secrets.token_hex(32)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(key)
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return key
+
+
 app = Flask(__name__)
 app.config.update(
-    SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
+    SECRET_KEY=load_secret_key(),
     SESSION_COOKIE_HTTPONLY=True,
     # The v0 preview shows the app inside an iframe on another origin, which
     # needs a cross-site cookie. Set WEB_LOCAL_COOKIES=1 for plain http use.
