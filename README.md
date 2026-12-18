@@ -1,6 +1,6 @@
 # Student Budget & Expense Analyzer
 
-A beginner-friendly, menu-driven Python mini-project that helps students record income and expenses, set category budgets, plan recurring/semester costs, and review monthly spending.
+A beginner-friendly Python mini-project that helps students record income and expenses, set category budgets, plan recurring/semester costs, and review monthly spending. It runs as a **menu-driven console app** (`app.py`) or as a **Flask web app** (`web.py`). Both versions share the same calculation and storage code.
 
 > **Course project:** Computational Thinking and Programming / Python Mini Project  
 > **Academic year:** 2026–27  
@@ -16,6 +16,7 @@ A beginner-friendly, menu-driven Python mini-project that helps students record 
 - **Transaction management** to view, search, and delete entries.
 - **Rule-based financial tips** based on spending and budget information.
 - **Local encrypted storage** for account data.
+- **Web interface (Flask)** with pages for income, expenses, budgets, recurring costs, the monthly report, transactions, and advice, plus CSRF protection on every form.
 - **Automated tests** for calculations, validation, date handling, security, and edge cases.
 
 ## Project structure
@@ -23,18 +24,56 @@ A beginner-friendly, menu-driven Python mini-project that helps students record 
 ```text
 Student-Budget-Expense-Analyzer/
 ├── app.py             # Console interface, menu, prompts, validation, and feature routing
+├── web.py             # Flask web interface (routes, sessions, CSRF protection)
+├── templates/         # Jinja2 page templates for the web version
+├── static/style.css   # Web stylesheet
 ├── finance.py         # Financial calculations, reports, budget/recurring logic, search, advice
 ├── secure_store.py    # Accounts, authentication, encrypted local storage, session handling
 ├── test_app.py        # Automated unit tests
-└── README.md           # Project overview and usage guide
+├── requirements.txt   # Python dependencies for the web version (Flask)
+└── README.md          # Project overview and usage guide
 ```
 
 ## Requirements
 
 - Python 3 (tested with Python 3.x)
-- No third-party packages are required; the project uses Python's standard library.
+- **Console version:** no third-party packages; it uses only the standard library.
+- **Web version:** Flask (listed in `requirements.txt`).
 
-## Run the project
+## Run the web version
+
+1. Create a virtual environment and install Flask:
+
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate      # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+
+2. Start the server:
+
+   ```bash
+   WEB_LOCAL_COOKIES=1 python web.py      # Windows (PowerShell): $env:WEB_LOCAL_COOKIES=1; python web.py
+   ```
+
+3. Open <http://localhost:5000>, create an account, and sign in.
+
+Web configuration (environment variables):
+
+| Variable | Purpose |
+|---|---|
+| `PORT` | Port to listen on (default `5000`). |
+| `SECRET_KEY` | Key used to sign session cookies. If unset, a random key is generated at startup, so sessions reset on restart. Set a fixed value for any shared deployment. |
+| `WEB_LOCAL_COOKIES` | Set to any value for plain-HTTP local use (`SameSite=Lax`, non-`Secure` cookies). Without it, cookies are `Secure` and need HTTPS, as in an embedded preview. |
+| `FLASK_DEBUG` | Set to enable Flask debug mode. Use for development only. |
+| `EXPENSE_VAULT_DIR` | Where encrypted account data is stored (shared with the console version). |
+
+Notes on how the web version works:
+
+- Your decrypted keys stay on the server in memory for the life of the session; the browser cookie holds only a random session ID. Restarting the server signs everyone out.
+- All business logic and encrypted storage are reused unchanged from `finance.py` and `secure_store.py`.
+
+## Run the console version
 
 1. Download or clone the repository and open the project folder in a terminal.
 2. Run:
@@ -91,7 +130,6 @@ Variables and data types; input/output; arithmetic, comparison, logical, and mem
 
 ## Future improvements
 
-- Graphical user interface
 - Export reports to CSV/PDF
 - Charts for spending trends
 - Backup and recovery
