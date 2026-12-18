@@ -4,7 +4,6 @@ A beginner-friendly, menu-driven Python mini-project that helps students record 
 
 > **Course project:** Computational Thinking and Programming / Python Mini Project  
 > **Academic year:** 2026–27  
-> **Team:** Bibhas Bhattacharjee and Darsh Jha
 
 ## Features
 
@@ -81,12 +80,6 @@ The budget thresholds are project rules, not universal financial advice.
 ## Concepts demonstrated
 
 Variables and data types; input/output; arithmetic, comparison, logical, and membership operators; conditionals; `for` and `while` loops; functions; strings and string methods; lists, dictionaries, sets, and tuples; modules and imports; `enumerate()` and `zip()`; file handling and JSON; exception handling; date handling; classes and objects; validation; and unit testing.
-
-## Team contributions
-
-- **Bibhas Bhattacharjee:** Menu/UI integration, input validation, automated testing, report preparation, and demonstration coordination (`app.py`, `test_app.py`).
-- **Darsh Jha:** Financial calculations, budgets, recurring costs, monthly reports, advice, and secure account/storage implementation (`finance.py`, `secure_store.py`).
-- **Both members:** Requirements review, debugging, demo preparation, and final verification.
 
 ## Data and security notes
 
