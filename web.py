@@ -63,6 +63,9 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax" if os.environ.get("WEB_LOCAL_COOKIES")
     else "None",
     SESSION_COOKIE_SECURE=not os.environ.get("WEB_LOCAL_COOKIES"),
+    # Partitioned (CHIPS) cookies still work in an iframe when the browser
+    # blocks ordinary third-party cookies.
+    SESSION_COOKIE_PARTITIONED=not os.environ.get("WEB_LOCAL_COOKIES"),
     MAX_CONTENT_LENGTH=64 * 1024,
 )
 
