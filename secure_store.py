@@ -40,6 +40,30 @@ DATA_DIR = os.environ.get(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "vault_data"),
 )
 
+def _load_dev_env():
+    """Local dev only: read DATABASE_URL from .env.development.local if the
+    environment does not already provide it (deployments set it themselves)."""
+    if os.environ.get("DATABASE_URL"):
+        return
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        ".env.development.local")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                name, _, value = line.strip().partition("=")
+                if name == "DATABASE_URL" and value:
+                    os.environ["DATABASE_URL"] = value.strip("'\"")
+                    return
+    except OSError:
+        pass
+
+
+_load_dev_env()
+
+# Accounts and encrypted vaults live in Postgres (Neon) when DATABASE_URL is
+# set. Without it, or after use_folder() (the tests), the old file store runs.
+_FORCE_FILES = "EXPENSE_VAULT_DIR" in os.environ
+
 
 class AuthError(Exception):
     """Wrong username or password."""
@@ -53,12 +77,35 @@ class DataError(Exception):
 # folder helpers
 # ----------------------------------------------------------------------
 def use_folder(path):
-    """Point the store at another folder (the tests use this)."""
-    global DATA_DIR
+    """Point the store at another folder and use files (the tests use this)."""
+    global DATA_DIR, _FORCE_FILES
     DATA_DIR = path
+    _FORCE_FILES = True
+
+
+def _use_db():
+    return not _FORCE_FILES and bool(os.environ.get("DATABASE_URL"))
+
+
+def _connect():
+    import psycopg
+    return psycopg.connect(os.environ["DATABASE_URL"])
 
 
 def ensure_folder():
+    """Prepare storage: create the tables (database) or the folder (files)."""
+    if _use_db():
+        with _connect() as conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS app_users ("
+                "username text PRIMARY KEY, salt text NOT NULL, "
+                "check_value text NOT NULL, "
+                "created_at timestamptz NOT NULL DEFAULT now())")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS app_vaults ("
+                "username text PRIMARY KEY, blob bytea NOT NULL, "
+                "updated_at timestamptz NOT NULL DEFAULT now())")
+        return
     os.makedirs(DATA_DIR, exist_ok=True)
 
 
@@ -172,22 +219,47 @@ def password_problem(password):
     return None
 
 
-def create_user(username, password):
+def _find_user(key):
+    """Return {"salt", "check"} for a username, or None."""
+    if _use_db():
+        with _connect() as conn:
+            row = conn.execute(
+                "SELECT salt, check_value FROM app_users WHERE username = %s",
+                (key,)).fetchone()
+        return {"salt": row[0], "check": row[1]} if row else None
+    return _load_users().get(key)
+
+
+def _add_user(key, record):
+    """Store a new account; raise ValueError if the name is taken."""
+    taken = ValueError("That username is already taken.")
+    if _use_db():
+        with _connect() as conn:
+            cur = conn.execute(
+                "INSERT INTO app_users (username, salt, check_value) "
+                "VALUES (%s, %s, %s) ON CONFLICT (username) DO NOTHING",
+                (key, record["salt"], record["check"]))
+            if cur.rowcount == 0:
+                raise taken
+        return
     users = _load_users()
-    key = username.lower()
     if key in users:
-        raise ValueError("That username is already taken.")
+        raise taken
+    users[key] = record
+    _write_atomic(_users_path(), json.dumps(users, indent=1), "w")
+
+
+def create_user(username, password):
+    key = username.lower()
     salt = secrets.token_bytes(16)
     master = _derive(password, salt)
-    users[key] = {"salt": base64.b64encode(salt).decode(),
-                  "check": _check_value(master)}
-    _write_atomic(_users_path(), json.dumps(users, indent=1), "w")
+    _add_user(key, {"salt": base64.b64encode(salt).decode(),
+                    "check": _check_value(master)})
     return Session(key, master)
 
 
 def sign_in(username, password):
-    users = _load_users()
-    record = users.get(username.lower())
+    record = _find_user(username.lower())
     if record is None:
         # same delay as a real check, so timing reveals nothing
         _derive(password, b"\x00" * 16)
@@ -203,16 +275,33 @@ def sign_in(username, password):
 # ----------------------------------------------------------------------
 def save_data(session, data):
     blob = session.seal(json.dumps(data).encode("utf-8"))
+    if _use_db():
+        with _connect() as conn:
+            conn.execute(
+                "INSERT INTO app_vaults (username, blob) VALUES (%s, %s) "
+                "ON CONFLICT (username) DO UPDATE "
+                "SET blob = EXCLUDED.blob, updated_at = now()",
+                (session.username, blob))
+        return
     _write_atomic(_data_path(session.username), blob, "wb")
 
 
 def load_data(session):
-    """Return the user's data dict, or None if no file exists yet."""
-    try:
-        with open(_data_path(session.username), "rb") as f:
-            blob = f.read()
-    except FileNotFoundError:
-        return None
+    """Return the user's data dict, or None if nothing is stored yet."""
+    if _use_db():
+        with _connect() as conn:
+            row = conn.execute(
+                "SELECT blob FROM app_vaults WHERE username = %s",
+                (session.username,)).fetchone()
+        if row is None:
+            return None
+        blob = bytes(row[0])
+    else:
+        try:
+            with open(_data_path(session.username), "rb") as f:
+                blob = f.read()
+        except FileNotFoundError:
+            return None
     try:
         return json.loads(session.unseal(blob).decode("utf-8"))
     except ValueError:

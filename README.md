@@ -15,7 +15,7 @@ A beginner-friendly Python mini-project that helps students record income and ex
 - **Monthly reports** showing income, expenses, remaining balance, needs/wants, recurring reserves, budget variance, and a 50/30/20 guide.
 - **Transaction management** to view, search, and delete entries.
 - **Rule-based financial tips** based on spending and budget information.
-- **Local encrypted storage** for account data.
+- **Encrypted storage** for account data, in a Postgres database (Neon) when `DATABASE_URL` is set, otherwise in local files.
 - **Web interface (Flask)** with pages for income, expenses, budgets, recurring costs, the monthly report, transactions, and advice, plus CSRF protection on every form.
 - **Automated tests** for calculations, validation, date handling, security, and edge cases.
 
@@ -28,9 +28,9 @@ Student-Budget-Expense-Analyzer/
 ├── templates/         # Jinja2 page templates for the web version
 ├── static/style.css   # Web stylesheet
 ├── finance.py         # Financial calculations, reports, budget/recurring logic, search, advice
-├── secure_store.py    # Accounts, authentication, encrypted local storage, session handling
+├── secure_store.py    # Accounts, authentication, encrypted storage (Postgres or files), session handling
 ├── test_app.py        # Automated unit tests
-├── requirements.txt   # Python dependencies for the web version (Flask)
+├── requirements.txt   # Python dependencies for the web version (Flask, psycopg)
 └── README.md          # Project overview and usage guide
 ```
 
@@ -38,7 +38,7 @@ Student-Budget-Expense-Analyzer/
 
 - Python 3 (tested with Python 3.x)
 - **Console version:** no third-party packages; it uses only the standard library.
-- **Web version:** Flask (listed in `requirements.txt`).
+- **Web version:** Flask and psycopg (listed in `requirements.txt`). psycopg is only used when `DATABASE_URL` is set.
 
 ## Run the web version
 
@@ -66,7 +66,8 @@ Web configuration (environment variables):
 | `SECRET_KEY` | Key used to sign session cookies. If unset, a random key is generated at startup, so sessions reset on restart. Set a fixed value for any shared deployment. |
 | `WEB_LOCAL_COOKIES` | Set to any value for plain-HTTP local use (`SameSite=Lax`, non-`Secure` cookies). Without it, cookies are `Secure` and need HTTPS, as in an embedded preview. |
 | `FLASK_DEBUG` | Set to enable Flask debug mode. Use for development only. |
-| `EXPENSE_VAULT_DIR` | Where encrypted account data is stored (shared with the console version). |
+| `DATABASE_URL` | Postgres connection string. When set, accounts and encrypted data are stored in the `app_users` and `app_vaults` tables (created automatically on startup). When unset, local files are used. |
+| `EXPENSE_VAULT_DIR` | Folder for the file store. Setting it forces file storage even if `DATABASE_URL` is set. |
 
 Notes on how the web version works:
 
@@ -122,11 +123,13 @@ Variables and data types; input/output; arithmetic, comparison, logical, and mem
 
 ## Data and security notes
 
-- Data is stored locally, not in an online service.
+- With `DATABASE_URL` set, data lives in Postgres. Each user's records are still encrypted with a key derived from their password, so the database only ever holds ciphertext, salts, and a password check value. Without it, data is stored in local files.
+- For local development, `secure_store.py` reads `DATABASE_URL` from `.env.development.local` if it is not already in the environment.
 - The project includes password-derived keys, encrypted data storage, and integrity checking using Python standard-library cryptographic primitives.
 - **This is an educational prototype, not production-grade security.** A real application should use a professionally reviewed cryptographic library and secure key-management practices.
 - Password recovery is not implemented. Keep the password safe and back up the local data folder if needed.
-- The storage directory can be configured using the `EXPENSE_VAULT_DIR` environment variable; otherwise, it uses the project's local `vault_data` directory.
+- File storage uses the project's local `vault_data` directory unless `EXPENSE_VAULT_DIR` points elsewhere. The console version (`app.py`) also uses the database when `DATABASE_URL` is set.
+- Existing accounts in `vault_data/` are not migrated automatically; they stay in the files and will not appear when the database is active.
 
 ## Future improvements
 
