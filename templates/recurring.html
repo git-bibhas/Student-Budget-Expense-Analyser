@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Recurring costs - Student Budget Analyser{% endblock %}
+{% block content %}
+<h1>Recurring and semester costs</h1>
+<p class="lede">Spread big or repeating bills (fees, EMIs, annual plans) over the months they cover, so a single bill never wrecks one month.</p>
+
+<section class="card">
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Name</th><th class="num">Amount</th><th>Every</th><th>Due</th><th class="num">In</th><th class="num">Set aside / month</th><th><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.item.name }}</td>
+          <td class="num">{{ r.item.amount|inr }}</td>
+          <td>{{ r.item.frequency }}</td>
+          <td>{{ r.item.next_due }}</td>
+          <td class="num">{{ r.left }}d</td>
+          <td class="num">{{ r.share|inr }}</td>
+          <td class="num">
+            <form class="inline" method="post" action="{{ url_for('recurring_pay') }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="index" value="{{ r.n }}">
+              <button class="btn small" type="submit">Mark paid</button>
+            </form>
+            <form class="inline" method="post" action="{{ url_for('recurring_delete') }}" onsubmit="return confirm('Remove this cost for good?')">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="index" value="{{ r.n }}">
+              <button class="btn danger" type="submit">Remove</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr class="total"><td colspan="5">Total to set aside every month</td><td class="num">{{ reserve|inr }}</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Nothing set up yet. Add your first cost below.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Add a cost</h2>
+  <form class="stack" method="post" action="{{ url_for('recurring') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Name
+      <input name="name" required maxlength="60" placeholder="Semester fee, Laptop EMI">
+    </label>
+    <label>Amount per payment (Rs.)
+      <input name="amount" inputmode="decimal" required>
+    </label>
+    <label>How often is it paid?
+      <select name="frequency">
+        {% for f in fin.FREQUENCIES %}<option>{{ f }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Need or want?
+      <select name="kind"><option>need</option><option>want</option></select>
+    </label>
+    <label>Next due date
+      <input type="date" name="next_due" value="{{ today }}" required>
+    </label>
+    <button class="btn" type="submit">Add cost</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Advice - Student Budget Analyser{% endblock %}
+{% block content %}
+<h1>Financial advice</h1>
+<form class="monthbar" method="get" action="{{ url_for('advice') }}">
+  <label>Month
+    <input type="month" name="month" value="{{ month }}">
+  </label>
+  <button class="btn" type="submit">Show</button>
+</form>
+
+<section class="card">
+  <h2>Based on your numbers for {{ month }}</h2>
+  {% if tips %}
+  <ul class="tips">
+    {% for tag, text in tips %}
+    <li class="tip {{ {'!': 'act', '*': 'imp', '+': 'well'}.get(tag, '') }}">
+      <b>{{ legend[tag] }}</b>
+      <span>{{ text }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Nothing to flag yet. Log some income and expenses first.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Tip of the day</h2>
+  <p>{{ daily }}</p>
+</section>
+{% endblock %}

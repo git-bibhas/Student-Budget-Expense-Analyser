@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Report {{ month }} - Student Budget Analyser{% endblock %}
+{% block content %}
+<h1>Monthly report</h1>
+<form class="monthbar" method="get" action="{{ url_for('report') }}">
+  <label>Month
+    <input type="month" name="month" value="{{ month }}">
+  </label>
+  <button class="btn" type="submit">Show</button>
+</form>
+
+<div class="stats">
+  <div class="stat"><div class="label">Income</div><div class="value">{{ s.income|inr }}</div></div>
+  <div class="stat"><div class="label">Total spending</div><div class="value">{{ s.spend|inr }}</div></div>
+  <div class="stat"><div class="label">Set aside for recurring</div><div class="value">{{ s.reserve|inr }}</div></div>
+  <div class="stat {{ 'negative' if s.free_cash < 0 else 'positive' }}"><div class="label">Free cash</div><div class="value">{{ s.free_cash|inr }}</div></div>
+</div>
+
+{% if tips %}
+<section class="card">
+  <h2>Top advice</h2>
+  <ul class="tips">
+    {% for tag, text in tips %}
+    <li class="tip {{ {'!': 'act', '*': 'imp', '+': 'well'}.get(tag, '') }}">
+      <b>{{ {'!': 'Act now', '*': 'Improve', '+': 'Well done', 'i': 'Good to know'}[tag] }}</b>
+      <span>{{ text }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p><a href="{{ url_for('advice', month=month) }}">See all advice</a></p>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Income</h2>
+  {% if s.income_by_source %}
+  <table>
+    <tbody>
+      {% for src, amt in s.income_by_source.items() %}
+      <tr><td>{{ src }}</td><td class="num">{{ amt|inr }}</td></tr>
+      {% endfor %}
+      <tr class="total"><td>Total income</td><td class="num">{{ s.income|inr }}</td></tr>
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No income logged for {{ month }}. <a href="{{ url_for('income') }}">Add some</a>.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Day-to-day spending</h2>
+  {% if s.by_category %}
+  <table>
+    <tbody>
+      {% for title, group, sub in (("Needs", fin.NEEDS, s.needs_spend), ("Wants", fin.WANTS, s.wants_spend)) %}
+      <tr><th scope="row">{{ title }}</th><td class="num"><b>{{ sub|inr }}</b></td></tr>
+      {% for cat in group if cat in s.by_category %}
+      <tr class="sub"><td>{{ cat }}</td><td class="num">{{ s.by_category[cat]|inr }}</td></tr>
+      {% endfor %}
+      {% endfor %}
+      <tr class="total"><td>Total spending</td><td class="num">{{ s.spend|inr }}</td></tr>
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No expenses logged for {{ month }}. <a href="{{ url_for('expenses') }}">Add one</a>.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Reserve for recurring and semester costs</h2>
+  {% if recurring %}
+  <table>
+    <tbody>
+      {% for item in recurring %}
+      <tr><td>{{ item.name }}</td><td class="num">{{ fin.monthly_share(item)|inr }} / month</td></tr>
+      {% endfor %}
+      <tr class="total"><td>Set aside this month</td><td class="num">{{ s.reserve|inr }}</td></tr>
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">None set up. <a href="{{ url_for('recurring') }}">Add a recurring cost</a>.</p>
+  {% endif %}
+  {% for paid in s.paid_from_reserve %}
+  <p class="hint">Paid from reserve: {{ paid.name }} {{ paid.amount|inr }} on {{ paid.date }}</p>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Budget variance <span class="hint">(budget minus actual, negative means a leak)</span></h2>
+  {% if s.variance %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Category</th><th class="num">Budget</th><th class="num">Actual</th><th class="num">Variance</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for row in s.variance %}
+        <tr>
+          <td>{{ row.category }}</td>
+          <td class="num">{{ row.budget|inr if row.budget is not none else '-' }}</td>
+          <td class="num">{{ row.actual|inr }}</td>
+          <td class="num">{{ row.variance|inr if row.variance is not none else '-' }}</td>
+          <td><span class="pill {{ 'none' if row.state == 'no budget' else row.state }}">{{ row.state }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if budget_count %}<p class="hint">Budgets in use: {{ in_use }} of {{ budget_count }}</p>{% endif %}
+  {% if unbudgeted %}<p class="hint">Spent but no budget: {{ unbudgeted|join(', ') }}</p>{% endif %}
+  {% if idle %}<p class="hint">Budget but nothing spent: {{ idle|join(', ') }}</p>{% endif %}
+  {% else %}
+  <p class="empty">No budgets and no spending yet.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Bottom line</h2>
+  <table>
+    <tbody>
+      <tr><td>Income</td><td class="num">{{ s.income|inr }}</td></tr>
+      <tr><td>- Total expenses</td><td class="num">{{ s.spend|inr }}</td></tr>
+      <tr><td>= Net remaining</td><td class="num">{{ s.net_remaining|inr }}</td></tr>
+      <tr><td>- Set aside for recurring costs</td><td class="num">{{ s.reserve|inr }}</td></tr>
+      <tr class="total"><td>= Free cash</td><td class="num">{{ s.free_cash|inr }}</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>50/30/20 check <span class="hint">(needs and wants include the reserve)</span></h2>
+  {% if split %}
+  {% for label, pct, goal, limit, mode in split %}
+  {% set over = (pct > limit) if mode == 'max' else (pct < limit) %}
+  <div class="meter">
+    <span>{{ label }}</span>
+    <div class="track" role="img" aria-label="{{ label }} {{ '%.1f'|format(pct) }} percent, goal {{ goal }}"><div class="fill {{ 'over' if over }}" style="width: {{ [[pct, 0]|max, 100]|min }}%"></div></div>
+    <span>{{ '%.1f'|format(pct) }}%</span>
+    <span class="goal">{{ goal }}{% if over %} - off target{% endif %}</span>
+  </div>
+  {% endfor %}
+  {% else %}
+  <p class="empty">Add income for this month to see the 50/30/20 check.</p>
+  {% endif %}
+</section>
+{% endblock %}

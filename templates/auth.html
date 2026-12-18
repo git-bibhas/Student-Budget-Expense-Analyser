@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Create account' if mode == 'signup' else 'Sign in' }} - Student Budget Analyser{% endblock %}
+{% block content %}
+<section class="auth card">
+  <h1>{{ 'Create your account' if mode == 'signup' else 'Sign in' }}</h1>
+  <p class="lede">Your records are encrypted with your password. There is no password recovery.</p>
+
+  {% if mode == 'signup' %}
+  <form class="stack" method="post" action="{{ url_for('sign_up') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Username
+      <input name="username" value="{{ name }}" required minlength="3" maxlength="20" autocomplete="username" autocapitalize="none">
+      <span class="hint">3-20 letters, digits or _, starting with a letter.</span>
+    </label>
+    <label>Password
+      <input type="password" name="password" required minlength="8" autocomplete="new-password">
+      <span class="hint">At least 8 characters, with letters and digits.</span>
+    </label>
+    <label>Repeat password
+      <input type="password" name="repeat" required minlength="8" autocomplete="new-password">
+    </label>
+    <button class="btn" type="submit">Create account</button>
+  </form>
+  <p>Already have an account? <a href="{{ url_for('sign_in') }}">Sign in</a></p>
+  {% else %}
+  <form class="stack" method="post" action="{{ url_for('sign_in') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Username
+      <input name="username" value="{{ name }}" required autocomplete="username" autocapitalize="none">
+    </label>
+    <label>Password
+      <input type="password" name="password" required autocomplete="current-password">
+    </label>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+  <p>New here? <a href="{{ url_for('sign_up') }}">Create an account</a></p>
+  {% endif %}
+</section>
+{% endblock %}

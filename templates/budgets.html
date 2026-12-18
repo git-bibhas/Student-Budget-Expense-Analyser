@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Budgets - Student Budget Analyser{% endblock %}
+{% block content %}
+<h1>Monthly category budgets</h1>
+{% if guide %}
+<p class="lede">50/30/20 guide for {{ income_now|inr }} income in {{ month }}: needs up to {{ guide.needs|inr }}, wants up to {{ guide.wants|inr }}, save {{ guide.save|inr }}.</p>
+{% else %}
+<p class="lede">Log income for this month to see the 50/30/20 guide.</p>
+{% endif %}
+<section class="card">
+  <form class="stack" method="post" action="{{ url_for('budgets') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="hint">Type a limit to set it, leave a box empty to keep it, or enter 0 to remove it.</p>
+    {% for group, cats in (("Needs", fin.NEEDS), ("Wants", fin.WANTS)) %}
+    <h2>{{ group }}</h2>
+    {% for cat in cats %}
+    <label>{{ cat }}
+      <input name="b_{{ cat }}" inputmode="decimal" placeholder="{{ budgets[cat]|inr if cat in budgets else 'not set' }}">
+    </label>
+    {% endfor %}
+    {% endfor %}
+    <button class="btn" type="submit">Save budgets</button>
+  </form>
+</section>
+{% endblock %}

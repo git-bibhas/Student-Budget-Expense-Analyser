@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Transactions - Student Budget Analyser{% endblock %}
+{% block content %}
+<h1>Transactions</h1>
+<form class="monthbar" method="get" action="{{ url_for('transactions') }}">
+  <label>Month
+    <input type="month" name="month" value="{{ month }}">
+  </label>
+  <label>Search notes, categories, sources
+    <input type="search" name="q" value="{{ query }}" maxlength="60">
+  </label>
+  <button class="btn" type="submit">Apply</button>
+</form>
+
+<section class="card">
+  {% if query %}<p class="lede">{{ rows|length }} match(es) for &ldquo;{{ query }}&rdquo; across all months. Spent on matching entries: {{ spent|inr }}.</p>{% endif %}
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Type</th><th>Category / source</th><th class="num">Amount</th><th>Note</th><th><span class="sr-only">Delete</span></th></tr></thead>
+      <tbody>
+        {% for day, kind, index, rec in rows %}
+        <tr>
+          <td>{{ day }}</td>
+          <td>{{ 'income' if kind == 'income' else 'expense' }}</td>
+          <td>{{ rec.source if kind == 'income' else rec.category }}</td>
+          <td class="num">{{ '+' if kind == 'income' else '-' }}{{ rec.amount|inr }}</td>
+          <td>{{ rec.note }}</td>
+          <td>
+            <form class="inline" method="post" action="{{ url_for('transaction_delete') }}" onsubmit="return confirm('Delete this entry?')">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="kind" value="{{ kind }}">
+              <input type="hidden" name="index" value="{{ index }}">
+              <input type="hidden" name="date" value="{{ day }}">
+              <input type="hidden" name="amount" value="{{ rec.amount }}">
+              <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+              <button class="btn danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif query %}
+  <p class="empty">Nothing matches &ldquo;{{ query }}&rdquo;.</p>
+  {% else %}
+  <p class="empty">Nothing recorded for {{ month }}.</p>
+  {% endif %}
+</section>
+{% endblock %}

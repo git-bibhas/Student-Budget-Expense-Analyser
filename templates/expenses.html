@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Add expense - Student Budget Analyser{% endblock %}
+{% block content %}
+<h1>Add expense</h1>
+<section class="card">
+  <form class="stack" method="post" action="{{ url_for('expenses') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Category
+      <select name="category" required>
+        <optgroup label="Needs">
+          {% for c in fin.NEEDS %}<option>{{ c }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Wants">
+          {% for c in fin.WANTS %}<option>{{ c }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    <label>Amount (Rs.)
+      <input name="amount" inputmode="decimal" required placeholder="e.g. 250">
+    </label>
+    <label>Date
+      <input type="date" name="date" value="{{ today }}">
+    </label>
+    <label>Note <span class="hint">(optional)</span>
+      <input name="note" maxlength="200">
+    </label>
+    <button class="btn" type="submit">Save expense</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong - Student Budget Analyser{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>That did not work</h1>
+  <p>{{ message }}</p>
+  <p><a href="{{ url_for('home') }}">Back to the start</a></p>
+</section>
+{% endblock %}
